@@ -39,22 +39,29 @@
 
 需要一个具备 `repo` 权限的 GitHub token（PAT classic `ghp_…`，或 `gh auth token` 输出，或 `git credential fill` 从 GCM 取）。
 
-**B1. 取 release 里的现成 tarball**
+> **走 `api.github.com`，不要走 `github.com`。** 本机实测（2026-11-28）：
+> `api.github.com` 稳定可达；`github.com` 的直连下载（`/releases/download/…`）在私有库上匿名 404、
+> 且 `curl` 到 `github.com:443` 时常直接连不上。下面的命令全部在 `api.github.com` 上验证通过。
+
+**B1. 取 release 里的现成 tarball（按资产 id，实测 1 508 931 B）**
 
 ```powershell
-$tok = "<你的 token>"
-curl.exe -L -H "Authorization: token $tok" -o dsh-purge-1.1.73.tgz `
-  "https://github.com/Flyme-wang/dsh-purge/releases/download/v1.1.73/dsh-purge-1.1.73.tgz"
+$tok   = "<你的 token>"
+$auth  = @{ Authorization = "token $tok"; 'User-Agent' = 'dsh-purge-backup' }
+$rel   = Invoke-RestMethod 'https://api.github.com/repos/Flyme-wang/dsh-purge/releases/tags/v1.1.73' -Headers $auth
+$asset = $rel.assets | Where-Object { $_.name -eq 'dsh-purge-1.1.73.tgz' }
+Invoke-WebRequest $asset.url -Headers ($auth + @{ Accept = 'application/octet-stream' }) `
+  -OutFile .\dsh-purge-1.1.73.tgz -UseBasicParsing
 ```
 
-**B2. 或用 API 取源码包（任意标签）**
+**B2. 或用 API 取源码包（任意标签，实测 1 536 575 B / 138 条目）**
 
 ```powershell
-$tok = "<你的 token>"
-curl.exe -L -H "Authorization: token $tok" -o src.tgz `
-  "https://api.github.com/repos/Flyme-wang/dsh-purge/tarball/v1.1.73"
-tar -xzf src.tgz
-# 解出 Flyme-wang-dsh-purge-<sha>\ 目录
+$tok  = "<你的 token>"
+$auth = @{ Authorization = "token $tok"; 'User-Agent' = 'dsh-purge-backup'; Accept = 'application/vnd.github+json' }
+Invoke-WebRequest 'https://api.github.com/repos/Flyme-wang/dsh-purge/tarball/v1.1.73' `
+  -Headers $auth -OutFile .\src.tgz -UseBasicParsing
+tar -xzf .\src.tgz     # 解出 Flyme-wang-dsh-purge-<sha>\ 目录
 ```
 
 **B3. 落地成本地依赖并安装**
@@ -64,7 +71,7 @@ cd C:\Users\wmw\.dsh\profiles\desktop
 pnpm add "file:C:/path/to/dsh-purge-1.1.73.tgz"      # 或指向解包后的目录
 ```
 
-> 直接从私有 URL 装（`pnpm add https://.../dsh-purge-1.1.73.tgz`）在本机不可行：pnpm 不会替你带 `Authorization` 头，私有资产会返回 404。
+> 直接把私有 URL 交给 pnpm（`pnpm add https://…/dsh-purge-1.1.73.tgz`）行不通：pnpm 不会带 `Authorization` 头，私有资产返回 404。
 
 ### 方式 C：git+https（本机不可用，仅记录）
 

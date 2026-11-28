@@ -163,11 +163,12 @@ try {
 | 方式 | 本机可用 | 说明 |
 |---|---|---|
 | `file:C:/Users/wmw/.dsh/plugins/dsh-purge` | ✅ | 完全离线，最稳；不依赖仓库可见性 |
-| release tarball + token 手工下载 | ✅ | `curl -L -H "Authorization: token $tok" -o x.tgz <url>`，再 `pnpm add "file:<x.tgz>"` |
-| API 源码包 + token | ✅ | `https://api.github.com/repos/Flyme-wang/dsh-purge/tarball/v1.1.73`（必须带 token） |
+| release 资产，走 `api.github.com` 资产接口 + token | ✅ 实测 1 508 931 B | `Invoke-WebRequest $asset.url -Headers @{Authorization; Accept='application/octet-stream'}` |
+| 源码包，走 `api.github.com/repos/.../tarball/<tag>` + token | ✅ 实测 1 536 575 B / 138 条目 | 同上，再 `tar -xzf` |
+| `github.com/releases/download/...` 直连 | ❌ | 私有库匿名 404；本机 `curl` 到 `github.com:443` 也时常连不上 |
 | 直接把私有 URL 交给 pnpm（`pnpm add https://…/x.tgz`） | ❌ | pnpm 不会带 `Authorization`，私有资产返回 404 |
 | `git+https://...` | ❌ | 私有库要凭据，且本机 `github.com` smart-http 被 reset（`Recv failure: Connection was reset`） |
 
-结论：**本机用 `file:` 或"先带 token 下载、再 `file:` 安装"**；`git+https` 与裸 URL 都不通。
+结论：**本机用 `file:`，或"走 api.github.com 带 token 下载、再 `file:` 安装"**；`github.com` 直连、裸 URL、`git+https` 都不通。
 仓库转公开后，`package.json` 里 `dsh.install.tarball` 才恢复匿名可下。
 
