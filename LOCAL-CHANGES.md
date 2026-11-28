@@ -113,7 +113,7 @@ node -e "import('file:///C:/Users/wmw/.dsh/plugins/dsh-purge/lib/core.js').then(
 
 | 项 | 值 |
 |---|---|
-| 仓库 | https://github.com/Flyme-wang/dsh-purge （public） |
+| 仓库 | https://github.com/Flyme-wang/dsh-purge （**private**，2026-11-28 切换） |
 | 默认分支 | `main` |
 | 首个内容提交 | `2b47bbb` |
 | 发布 | https://github.com/Flyme-wang/dsh-purge/releases/tag/v1.1.73 |
@@ -156,14 +156,18 @@ try {
 
 （`gh` CLI 本机未安装；需要时可直接用 curl/Invoke-RestMethod + 上面那份凭据。）
 
-### 6.2 安装方式在本机的可用性
+### 6.2 安装方式在本机的可用性（仓库已转 **private**）
+
+私有状态下，release 资产 / archive / git 都**不再匿名可访问**，一律要带 `Authorization: token <PAT>`。
 
 | 方式 | 本机可用 | 说明 |
 |---|---|---|
-| tarball（recommended） | ✅ | 走 `github.com/.../releases/download/...` → 302 到 objects，实测 200 |
-| zip（archive） | ✅ | 走 `codeload.github.com`，实测 200 |
-| `git+https://...` | ⚠️ | 走 `github.com` smart-http，本机被 reset，**装不上** |
-| `file:C:/Users/wmw/.dsh/plugins/dsh-purge` | ✅ | 完全离线，最稳的本机备份用法 |
+| `file:C:/Users/wmw/.dsh/plugins/dsh-purge` | ✅ | 完全离线，最稳；不依赖仓库可见性 |
+| release tarball + token 手工下载 | ✅ | `curl -L -H "Authorization: token $tok" -o x.tgz <url>`，再 `pnpm add "file:<x.tgz>"` |
+| API 源码包 + token | ✅ | `https://api.github.com/repos/Flyme-wang/dsh-purge/tarball/v1.1.73`（必须带 token） |
+| 直接把私有 URL 交给 pnpm（`pnpm add https://…/x.tgz`） | ❌ | pnpm 不会带 `Authorization`，私有资产返回 404 |
+| `git+https://...` | ❌ | 私有库要凭据，且本机 `github.com` smart-http 被 reset（`Recv failure: Connection was reset`） |
 
-结论：本机请用 **tarball** 或 **file:**，别用 `git+https`。
+结论：**本机用 `file:` 或"先带 token 下载、再 `file:` 安装"**；`git+https` 与裸 URL 都不通。
+仓库转公开后，`package.json` 里 `dsh.install.tarball` 才恢复匿名可下。
 

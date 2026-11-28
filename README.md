@@ -1,3 +1,103 @@
+# dsh-purge 个人备份（Flyme-wang）
+
+> **本仓库是私有备份，不是官方分发源。**
+> 基线：上游 dsh-purge `1.1.72`（[evan545295555-hash/Evans-repo](https://github.com/evan545295555-hash/Evans-repo)）
+> 本仓库版本：**`1.1.73`** = 1.1.72 + 一处本地修复（`hostFs` 缺 `readSync`，导致 shim 注入全废）
+> 差异与验证细节见 [LOCAL-CHANGES.md](LOCAL-CHANGES.md)；下方"Fork notice"及正文为上游 README 原文。
+
+---
+
+## 安装教程（私有仓库）
+
+> 私有仓库的 release 资产 / archive / git 都**不再匿名可访问**，任何下载都必须带凭据。
+> 按本机可用性从高到低排：**A 本地路径 → B 带 token 取包 → C git+https（本机不可用）**。
+
+### 方式 A：本地路径（推荐，零网络）
+
+适用于"已经把这份代码放在本机"的场景（本机实测可用）。
+
+1. 确认 profile 依赖指向本地目录 —— `C:\Users\wmw\.dsh\profiles\desktop\package.json`：
+
+   ```json
+   {
+     "dependencies": {
+       "dsh-purge": "file:C:/Users/wmw/.dsh/plugins/dsh-purge"
+     }
+   }
+   ```
+
+2. 重装依赖：
+
+   ```powershell
+   cd C:\Users\wmw\.dsh\profiles\desktop
+   pnpm install
+   ```
+
+3. 重启 DSH（插件在宿主启动时加载）。
+
+### 方式 B：从本私有仓库取包（需要 token）
+
+需要一个具备 `repo` 权限的 GitHub token（PAT classic `ghp_…`，或 `gh auth token` 输出，或 `git credential fill` 从 GCM 取）。
+
+**B1. 取 release 里的现成 tarball**
+
+```powershell
+$tok = "<你的 token>"
+curl.exe -L -H "Authorization: token $tok" -o dsh-purge-1.1.73.tgz `
+  "https://github.com/Flyme-wang/dsh-purge/releases/download/v1.1.73/dsh-purge-1.1.73.tgz"
+```
+
+**B2. 或用 API 取源码包（任意标签）**
+
+```powershell
+$tok = "<你的 token>"
+curl.exe -L -H "Authorization: token $tok" -o src.tgz `
+  "https://api.github.com/repos/Flyme-wang/dsh-purge/tarball/v1.1.73"
+tar -xzf src.tgz
+# 解出 Flyme-wang-dsh-purge-<sha>\ 目录
+```
+
+**B3. 落地成本地依赖并安装**
+
+```powershell
+cd C:\Users\wmw\.dsh\profiles\desktop
+pnpm add "file:C:/path/to/dsh-purge-1.1.73.tgz"      # 或指向解包后的目录
+```
+
+> 直接从私有 URL 装（`pnpm add https://.../dsh-purge-1.1.73.tgz`）在本机不可行：pnpm 不会替你带 `Authorization` 头，私有资产会返回 404。
+
+### 方式 C：git+https（本机不可用，仅记录）
+
+```powershell
+pnpm add "git+https://github.com/Flyme-wang/dsh-purge.git"
+```
+
+⚠️ 双重障碍：私有库需要 git 凭据（GCM/PAT）；且本机实测到 `github.com` 的 smart-http 被 reset —— `git clone/push` 直接 `Recv failure: Connection was reset`（`api.github.com` / `codeload` / `raw` 反而正常）。所以本机请走 A 或 B。
+
+### 装完怎么验证
+
+| 检查 | 期望 |
+|---|---|
+| DSH 里调用 `purge_status` | 能返回状态 = 插件已加载 |
+| `purge_status` 顶部版本 | `1.1.73` |
+| 状态行 `补丁 … applied` | `48/66 applied, 0 pending` |
+| 状态行 `shim:` | 若显示 `dsh.cmd=binary dsh.ps1=missing` → 装的是**没修**的 1.1.72；本仓库已修（LOCAL-CHANGES §2.1） |
+| 桌面临界（可选） | 宿主进程命令行指向 `resources\app\dsh\...` 才算补丁生效，见下 |
+
+### 切回公开 / 保持私有（仓库可见性）
+
+```powershell
+$tok = "<你的 token>"
+# 转公开（把 private 改 false 即可）
+Invoke-RestMethod -Method Patch -Uri 'https://api.github.com/repos/Flyme-wang/dsh-purge' `
+  -Headers @{ Authorization = "token $tok"; 'User-Agent' = 'dsh-purge-backup' } `
+  -Body '{"private":false}' -ContentType 'application/json'
+```
+
+> 仓库转公开后，`package.json` 里 `dsh.install.tarball` 的地址才会变成"匿名可下"；私有状态下它只能配合 token 手工下载。
+
+---
+
 > **Fork notice.** Based on [dsh-purge 1.1.71](https://github.com/HunYiSage/dsh-purge)
 > by 小杨, MIT licensed. This fork: https://github.com/evan545295555-hash/Evans-repo
 > Maintainer: 巴里啊啊.
