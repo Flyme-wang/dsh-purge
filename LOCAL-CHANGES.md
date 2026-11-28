@@ -108,3 +108,62 @@ node -e "import('file:///C:/Users/wmw/.dsh/plugins/dsh-purge/lib/core.js').then(
 - 本备份**不包含** `app.asar` 解包、桌面安装目录改动、ASAR 改名等操作痕迹——那些属于 DSH 宿主的部署状态，不属于插件。
 - 本备份**不包含**任何凭据、会话数据、靶标数据（`C:\Users\wmw\.dsh\dsh-purge\` 里的 state 文件、`redteam/` 数据均未纳入）。
 - 备份的是"插件代码"，不含运行时产生的 `*.dshpurge.bak` 与 `extract-asar.js.verify-backup`。
+
+## 6. 仓库与同步方式
+
+| 项 | 值 |
+|---|---|
+| 仓库 | https://github.com/Flyme-wang/dsh-purge （public） |
+| 默认分支 | `main` |
+| 首个内容提交 | `2b47bbb` |
+| 发布 | https://github.com/Flyme-wang/dsh-purge/releases/tag/v1.1.73 |
+| tarball 资产 | https://github.com/Flyme-wang/dsh-purge/releases/download/v1.1.73/dsh-purge-1.1.73.tgz （1 507 184 B） |
+| git URL | `git+https://github.com/Flyme-wang/dsh-purge.git` |
+| zip | https://github.com/Flyme-wang/dsh-purge/archive/refs/tags/v1.1.73.zip |
+
+### 6.1 本机的特殊约束：`git push` 到 github.com 会被 reset
+
+实测（2026-11-28，本机）：
+
+| 通道 | 结果 |
+|---|---|
+| `api.github.com` | ✅ 通 |
+| `uploads.github.com`（发版传资产） | ✅ 通 |
+| `raw.githubusercontent.com` / `codeload.github.com` | ✅ 通 |
+| `github.com` 的 git smart-http（`git push` / `git clone`） | ❌ `Recv failure: Connection was reset` |
+
+所以本仓库**不能**用 `git push` 同步，内容是用 REST API 的 Git Data 接口推上去的：
+
+```powershell
+# 取本机已存的 github 凭据（GCM），只注入子进程环境，不落盘
+$req = "protocol=https`nhost=github.com`n`n"
+$tok = ((($req | & git credential fill 2>&1) | Select-String '^password=').Line -replace '^password=','').Trim()
+$env:GH_TOKEN_API = $tok
+try {
+  node tools\push-via-api.mjs 'Flyme-wang/dsh-purge' 'E:\harness\dsh-purge' 'main' "说明"
+} finally { Remove-Item Env:\GH_TOKEN_API -ErrorAction SilentlyContinue }
+```
+
+脚本行为：逐文件建 blob → 建 tree → 以远端当前 HEAD 为父建 commit → 移动 `refs/heads/main`。`tools/` 不在 `package.files` 里，不会被打进 npm tarball。
+
+发新版时的完整流程：
+
+1. 改代码 / 改 `version` / 改 `dsh.install.*` 里的版本号；
+2. `npm pack` 出 `dsh-purge-<version>.tgz`；
+3. `POST /repos/Flyme-wang/dsh-purge/releases`（`tag_name: v<version>`）；
+4. `POST <upload_url>?name=dsh-purge-<version>.tgz` 上传资产；
+5. `node tools\push-via-api.mjs ...` 推代码。
+
+（`gh` CLI 本机未安装；需要时可直接用 curl/Invoke-RestMethod + 上面那份凭据。）
+
+### 6.2 安装方式在本机的可用性
+
+| 方式 | 本机可用 | 说明 |
+|---|---|---|
+| tarball（recommended） | ✅ | 走 `github.com/.../releases/download/...` → 302 到 objects，实测 200 |
+| zip（archive） | ✅ | 走 `codeload.github.com`，实测 200 |
+| `git+https://...` | ⚠️ | 走 `github.com` smart-http，本机被 reset，**装不上** |
+| `file:C:/Users/wmw/.dsh/plugins/dsh-purge` | ✅ | 完全离线，最稳的本机备份用法 |
+
+结论：本机请用 **tarball** 或 **file:**，别用 `git+https`。
+
